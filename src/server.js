@@ -60,14 +60,24 @@ export default async function createServer(
 
       const response = await onRequest(request);
 
-      for (const [name, value] of response.headers) {
-        res.setHeader(name, value);
+      for (const [name, value] of response.headers) {        res.setHeader(name, value);
       }
       res.writeHead(response.status);
 
       if (response.body) {
-        // @ts-ignore The types match up, trust me
-        await pipeline(Readable.fromWeb(response.body), res);
+        const reader = response.body.getReader();
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!res.write(value)) {
+              await new Promise((r) => res.once("drain", r));
+            }
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        res.end();
       } else {
         res.end("");
       }
@@ -91,7 +101,7 @@ export default async function createServer(
     httpServer.emit("connection", conn);
   });
 
-  server.listen(keyPair);
+  await server.listen(keyPair);
 
   async function destroy() {
     await server.close();

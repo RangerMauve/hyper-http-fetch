@@ -18,13 +18,9 @@ export default async function makeHyperHTTPFetch(options = {}) {
     connect: ({ hostname }, cb) => {
       const publicKey = idEncoding.decode(hostname);
 
-      const stream = dht.connect(publicKey, {
-        reusableSocket: true,
-      });
+      const stream = dht.connect(publicKey);
 
-      cb(null, stream);
-
-      stream.on("error", cb);
+      stream.on("error", (err) => cb(err));
       stream.on("open", () => {
         stream.removeListener("error", cb);
         cb(null, stream);
